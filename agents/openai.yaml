@@ -1,0 +1,4 @@
+interface:
+  display_name: "中文社媒研究"
+  short_description: "用小红书做渐进式资料检索与溯源报告。"
+  default_prompt: "使用中文社媒研究 skill，先从小红书检索开始，生成带来源索引的研究报告。"
