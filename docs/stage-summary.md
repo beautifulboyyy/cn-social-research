@@ -84,7 +84,7 @@
 
 `D:\code\cn-social-research`
 
-Codex 用户级 skill 仅作为运行副本，由 `tools/install-skill.ps1` 从开发项目更新。旧实验目录中的探针、日志、重复结果和已推翻脚本不再进入新项目。
+Codex 用户级 skill 不再作为开发源。当前运行副本已经卸载，需要使用时由 `tools/install-skill.ps1` 从开发项目重新安装。旧实验目录中的探针、日志、重复结果和已推翻脚本不再进入新项目。
 
 ## 下一阶段
 

@@ -43,6 +43,7 @@ cn-social-research/
 - [阶段总结](docs/stage-summary.md)
 - [架构说明](docs/architecture.md)
 - [测试说明](docs/testing.md)
+- [工作交接](docs/work-handoff.md)
 
 ## 安全边界
 
