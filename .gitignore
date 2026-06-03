@@ -5,8 +5,12 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-vendor/XiaohongshuSkills/tmp/
-vendor/XiaohongshuSkills/.git/
-vendor/XiaohongshuSkills/scripts/__pycache__/
-
+node_modules/
+.npm-cache/
+work/
+outputs/
 *.log
+
+skill/cn-social-research/vendor/XiaohongshuSkills/tmp/
+skill/cn-social-research/vendor/XiaohongshuSkills/.git/
+skill/cn-social-research/vendor/XiaohongshuSkills/scripts/__pycache__/

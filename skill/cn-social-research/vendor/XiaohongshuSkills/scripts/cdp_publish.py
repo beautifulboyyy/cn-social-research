@@ -331,6 +331,7 @@ class XiaohongshuPublisher:
         self.host = host
         self.port = port
         self.ws = None
+        self._created_target_id = ""
         self._msg_id = 0
         self.timing_jitter = _normalize_timing_jitter(timing_jitter)
         self.account_name = (account_name or "default").strip() or "default"
@@ -535,6 +536,7 @@ class XiaohongshuPublisher:
         if target_url_prefix:
             for t in pages:
                 if t.get("url", "").startswith(target_url_prefix):
+                    self._created_target_id = ""
                     return t["webSocketDebuggerUrl"]
 
         if reuse_existing_tab and pages:
@@ -543,6 +545,7 @@ class XiaohongshuPublisher:
                 "[cdp_publish] Reusing existing tab to reduce focus switching: "
                 f"{url}"
             )
+            self._created_target_id = ""
             return pages[0]["webSocketDebuggerUrl"]
 
         # Create a new tab
@@ -552,12 +555,15 @@ class XiaohongshuPublisher:
             proxies={"http": None, "https": None} if _is_local_host(self.host) else None,
         )
         if resp.ok:
-            ws_url = resp.json().get("webSocketDebuggerUrl", "")
+            target = resp.json()
+            ws_url = target.get("webSocketDebuggerUrl", "")
             if ws_url:
+                self._created_target_id = target.get("id", "")
                 return ws_url
 
         # Fallback: use first available page
         if pages:
+            self._created_target_id = ""
             return pages[0]["webSocketDebuggerUrl"]
 
         raise CDPError("No browser tabs available.")
@@ -575,11 +581,23 @@ class XiaohongshuPublisher:
         self.ws = ws_client.connect(ws_url)
         print("[cdp_publish] Connected to Chrome tab.")
 
-    def disconnect(self):
-        """Close the WebSocket connection."""
+    def disconnect(self, close_created_tab: bool = False):
+        """Close the WebSocket connection and optionally close a created tab."""
         if self.ws:
             self.ws.close()
             self.ws = None
+        if close_created_tab and self._created_target_id:
+            target_id = self._created_target_id
+            self._created_target_id = ""
+            try:
+                requests.get(
+                    f"http://{self.host}:{self.port}/json/close/{target_id}",
+                    timeout=5,
+                    proxies={"http": None, "https": None} if _is_local_host(self.host) else None,
+                )
+                print(f"[cdp_publish] Closed created tab: {target_id}")
+            except Exception as exc:
+                print(f"[cdp_publish] Warning: could not close created tab {target_id}: {exc}")
 
     # ------------------------------------------------------------------
     # CDP command helpers
@@ -4169,6 +4187,11 @@ def main():
         ),
     )
     parser.add_argument(
+        "--close-created-tab",
+        action="store_true",
+        help="Close the tab created by this command after it finishes.",
+    )
+    parser.add_argument(
         "--preserve-upload-paths",
         action="store_true",
         help=(
@@ -4833,13 +4856,55 @@ def main():
             print("SWITCH_ACCOUNT_READY")
 
     finally:
-        publisher.disconnect()
+        publisher.disconnect(close_created_tab=args.close_created_tab)
+
+
+READ_ONLY_COMMANDS = {
+    "check-login",
+    "get-login-qrcode",
+    "get_login_qrcode",
+    "list-feeds",
+    "list_feeds",
+    "search-feeds",
+    "search_feeds",
+    "get-feed-detail",
+    "get_feed_detail",
+    "profile-snapshot",
+    "profile_snapshot",
+    "notes-from-profile",
+    "notes_from_profile",
+    "get-notification-mentions",
+    "get_notification_mentions",
+    "content-data",
+    "content_data",
+    "list-accounts",
+}
+
+
+def _requested_command(argv: list[str]) -> str:
+    """Return the first CLI token that names a subcommand."""
+    for token in argv[1:]:
+        if token in READ_ONLY_COMMANDS:
+            return token
+        if token in {
+            "fill", "publish", "click-publish", "post-comment-to-feed",
+            "post_comment_to_feed", "respond-comment", "respond_comment",
+            "note-upvote", "note_upvote", "note-unvote", "note_unvote",
+            "note-bookmark", "note_bookmark", "note-unbookmark",
+            "note_unbookmark", "login", "re-login", "switch-account",
+            "add-account", "remove-account", "set-default-account",
+        }:
+            return token
+    return ""
 
 
 if __name__ == "__main__":
     try:
-        with single_instance("post_to_xhs_publish"):
+        if _requested_command(sys.argv) in READ_ONLY_COMMANDS:
             main()
+        else:
+            with single_instance("post_to_xhs_publish"):
+                main()
     except SingleInstanceError as e:
         print(f"Error: {e}", file=sys.stderr)
         sys.exit(3)
